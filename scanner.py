@@ -179,11 +179,22 @@ def kraken_daily(symbol):
              "o": float(c[1]), "c": float(c[4]), "v": float(c[6])} for c in res[key]]
     return rows if len(rows) >= 120 else None
 
+def completed_only(rows, now=None):
+    """Drop today's unfinished UTC candle.
+
+    Both exchanges return the day in progress as the last row. Scanning it
+    compares a few hours of volume with full-day averages, so the volume gate
+    fails almost everything, and a "breakout" can vanish before the day closes.
+    """
+    now = now or dt.datetime.now(dt.timezone.utc)
+    midnight = int(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+    return [r for r in rows if r["t"] < midnight]
+
 def get_candles(symbol):
     r = coinbase_daily(symbol)
-    if r: return r, "COINBASE"
+    if r: return completed_only(r), "COINBASE"
     r = kraken_daily(symbol)
-    if r: return r, "KRAKEN"
+    if r: return completed_only(r), "KRAKEN"
     return None, None
 
 # ---------------------------------------------------------------- the ruleset
